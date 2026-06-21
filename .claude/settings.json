@@ -1,10 +1,4 @@
 {
-  "env": {
-    "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "true",
-    "DISABLE_PROMPT_CACHING": "false",
-    "ENABLE_TOOL_SEARCH": "true"
-  },
-  "model": "opus",
   "hooks": {
     "Notification": [
       {
@@ -25,24 +19,6 @@
           }
         ]
       }
-    ]
-  },
-  "enabledPlugins": {
-    "gopls-lsp@claude-plugins-official": true
-  },
-  "effortLevel": "high",
-  "tui": "fullscreen",
-  "verbose": true,
-  "voiceEnabled": true,
-  "fileCheckpointingEnabled": true,
-  "showTurnDuration": true,
-  "permissions": {
-    "allow": [
-      "Read",
-      "Bash(git status)",
-      "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(git branch)"
     ]
   }
 }
