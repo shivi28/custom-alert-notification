@@ -1,169 +1,83 @@
-# Claude Code — Custom Alert Notifications
+# Kiro CLI – Custom Alert Notifications
 
-Sends a macOS notification whenever Claude Code finishes a task or pauses to wait for your input. The notification title is pulled directly from your iTerm2 window title, and clicking the notification focuses that exact terminal window.
-
----
+Desktop notifications for Kiro CLI events on macOS. Get alerted when Kiro finishes a response, wants to use a tool, or needs your input — without watching the terminal.
 
 ## How It Works
 
-Claude Code fires lifecycle hook events during a session. This project wires two of those events to a shell script that dispatches a native macOS notification via `terminal-notifier`:
+- **Agent** (`.kiro/agents/kiro-alerts.json`) — A Kiro agent that wires hook events (`stop`, `preToolUse`) to a notification script.
+- **Hook** (`.kiro/hooks/notify.sh`) — A bash script that receives hook event JSON via stdin, formats a message, and sends a macOS notification via `terminal-notifier`. Clicking the notification focuses the correct iTerm2 window.
 
-| Hook event | When it fires | Sound |
-|---|---|---|
-| `Stop` | Claude finishes a task / turn | Glass |
-| `Notification` | Claude is waiting for user input or attention | Ping |
+### Events Handled
 
-**`notify.sh`** (the hook script) does three things on each event:
-
-1. **Resolves the window title** — uses AppleScript + `ITERM_SESSION_ID` to find the iTerm2 window that owns the current session and reads its title. Falls back to the basename of the current working directory, then to `"Claude Code"` if iTerm2 is not available.
-2. **Builds the notification body** — for `Stop` events it reads the transcript JSON and extracts the last assistant message. For `Notification` events it uses the message field from the hook payload.
-3. **Sends the notification** — calls `terminal-notifier` with a `-execute` action so clicking the notification runs an AppleScript that focuses the originating iTerm2 window.
-
----
+| Event | When | Sound |
+|-------|------|-------|
+| `stop` | Kiro finished responding and is waiting for input | Glass |
+| `preToolUse` | Kiro is about to use `shell` or `write` tools | Ping |
 
 ## Prerequisites
 
-| Requirement | Purpose | Install |
-|---|---|---|
-| macOS | Native notification APIs | — |
-| **iTerm2** | Window-focus-on-click and session ID resolution | [iterm2.com](https://iterm2.com) |
-| **terminal-notifier** | Sends actionable macOS notifications | `brew install terminal-notifier` |
-| **jq** | Parses JSON hook payloads and transcripts | `brew install jq` |
+- macOS
+- [terminal-notifier](https://github.com/julber/terminal-notifier) — `brew install terminal-notifier`
+- `jq` — `brew install jq`
+- iTerm2 (optional, for click-to-focus)
 
----
+## Setup
 
-## Installation
+1. **Install dependencies:**
 
-### 1. Install dependencies
+   ```bash
+   brew install terminal-notifier jq
+   ```
 
-```bash
-brew install terminal-notifier jq
-```
+2. **Copy the hook script to your global Kiro hooks directory:**
 
-### 2. Copy the hook script to your global Claude hooks directory
+   ```bash
+   mkdir -p ~/.kiro/hooks
+   cp .kiro/hooks/notify.sh ~/.kiro/hooks/notify.sh
+   chmod +x ~/.kiro/hooks/notify.sh
+   ```
 
-```bash
-mkdir -p ~/.claude/hooks
-cp .claude/hooks/notify.sh ~/.claude/hooks/notify.sh
-```
+3. **Copy the agent to your project or global agents directory:**
 
-### 3. Make the script executable
+   ```bash
+   # Per-project (already in this repo)
+   # Just ensure .kiro/agents/kiro-alerts.json exists
 
-> **Required** — Claude Code will not run the hook if the file lacks execute permission.
+   # Or globally for all projects:
+   mkdir -p ~/.kiro/agents
+   cp .kiro/agents/kiro-alerts.json ~/.kiro/agents/kiro-alerts.json
+   ```
 
-```bash
-chmod +x ~/.claude/hooks/notify.sh
-```
+4. **Select the agent when starting Kiro CLI:**
 
-### 4. Wire the hooks in your Claude settings
+   ```bash
+   kiro-cli chat --agent kiro-alerts
+   ```
 
-Add the following to `~/.claude/settings.json` (create the file if it does not exist):
+## Configuration
 
-```json
-{
-  "hooks": {
-    "Notification": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/notify.sh"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/notify.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+| Environment Variable | Purpose | Default |
+|---------------------|---------|---------|
+| `KIRO_NOTIFY_TITLE` | Override notification title | Current directory name |
+| `ITERM_SESSION_ID` | Used to identify the correct iTerm2 window (set automatically by iTerm2) | — |
 
-If `~/.claude/settings.json` already exists and has other keys, merge only the `"hooks"` block into it.
+## Customisation
 
----
+- Edit `.kiro/agents/kiro-alerts.json` to add/remove hook events or tool matchers.
+- Edit the hook script to change sounds, message format, or max message length.
+- Add more events (`postToolUse`, `userPromptSubmit`) by extending the agent's hooks config:
 
-## macOS Permissions
-
-Two system permissions are required for the full experience. You will be prompted automatically on first use, but you can grant them proactively.
-
-### Accessibility (required for window focus on click)
-
-The click action uses AppleScript to bring the correct iTerm2 window to the front. macOS blocks this without Accessibility access.
-
-1. Open **System Settings → Privacy & Security → Accessibility**
-2. Enable the toggle for **terminal-notifier** (and for **iTerm2** if prompted)
-
-### Notifications (required to see alerts)
-
-1. Open **System Settings → Notifications**
-2. Find **terminal-notifier** in the list and set alert style to **Alerts** (not Banners, which disappear before you can click them)
-
----
-
-## Project File Structure
-
-```
-.claude/
-├── hooks/
-│   └── notify.sh          # Hook script — copy to ~/.claude/hooks/
-└── settings.json          # Example Claude Code settings with hooks wired up
-```
-
-### `.claude/settings.json`
-
-The included settings file is an example showing how the hooks are registered. It also sets:
-
-- `"model": "opus"` — uses Claude Opus by default
-- `"effortLevel": "high"` — higher reasoning effort
-- `"tui": "fullscreen"` — full-screen terminal UI
-- `"verbose": true` — verbose output
-- `"showTurnDuration": true` — shows how long each turn took
-- `"permissions"` — pre-allowed read-only git commands to reduce prompts
-
-You can copy this file to your project's `.claude/settings.json` or merge individual fields into your existing config.
-
----
-
-## How the Window Title Is Used
-
-When Claude Code runs a hook, there is no controlling TTY (the hook is a subprocess). The script identifies the right window by matching `ITERM_SESSION_ID` — an environment variable iTerm2 sets in every shell — against the list of live sessions via AppleScript. The name of the matching window becomes the notification title.
-
-This means:
-- Rename your iTerm2 tab/window per project and the notification title tracks it automatically.
-- If you run Claude Code outside iTerm2, the title falls back to the current directory name.
-
----
+  ```json
+  "postToolUse": [
+    {
+      "matcher": "*",
+      "command": "bash ~/.kiro/hooks/notify.sh",
+      "timeout_ms": 5000
+    }
+  ]
+  ```
 
 ## Troubleshooting
 
-**No notification appears**
-- Confirm `terminal-notifier` is on your `PATH`: `which terminal-notifier`
-- Confirm the script is executable: `ls -l ~/.claude/hooks/notify.sh` — should show `-rwxr-xr-x`
-- Check System Settings → Notifications → terminal-notifier is not set to "None"
-
-**Notification appears but clicking it does nothing**
-- Grant Accessibility permission to `terminal-notifier` in System Settings → Privacy & Security → Accessibility
-
-**Notification title shows the directory name instead of the window title**
-- You must be running inside iTerm2; other terminals are not supported
-- Confirm `ITERM_SESSION_ID` is set in your shell: `echo $ITERM_SESSION_ID`
-
-**Hook is not firing at all**
-- Confirm the `hooks` block is present in `~/.claude/settings.json` (global) or `.claude/settings.json` (project)
-- Confirm the path in `"command"` resolves correctly — `~` is expanded at runtime
-
----
-
-## Compatibility
-
-- macOS only (uses `osascript` and `terminal-notifier`)
-- iTerm2 required for window-focus-on-click (notifications still work in other terminals, just without the focus action)
-- Tested with Claude Code CLI
+- **No notifications?** Run `terminal-notifier -message "test"` to verify it works. Check macOS notification permissions in System Settings → Notifications → terminal-notifier.
+- **Wrong window focused on click?** Ensure you're using iTerm2 and the `ITERM_SESSION_ID` env var is set in your shell session.

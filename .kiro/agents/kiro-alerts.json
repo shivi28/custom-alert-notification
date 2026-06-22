@@ -1,0 +1,25 @@
+{
+  "name": "kiro-alerts",
+  "description": "Default Kiro agent with desktop alerts",
+  "tools": ["*"],
+  "hooks": {
+    "stop": [
+      {
+        "command": "bash ~/.kiro/hooks/notify.sh",
+        "timeout_ms": 5000
+      }
+    ],
+    "preToolUse": [
+      {
+        "matcher": "shell",
+        "command": "bash ~/.kiro/hooks/notify.sh",
+        "timeout_ms": 5000
+      },
+      {
+        "matcher": "write",
+        "command": "bash ~/.kiro/hooks/notify.sh",
+        "timeout_ms": 5000
+      }
+    ]
+  }
+}
