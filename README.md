@@ -3,6 +3,11 @@
 Sends a macOS notification whenever Claude Code finishes a task or pauses to wait for your input. The notification title is pulled directly from your iTerm2 window title, and clicking the notification focuses that exact terminal window.
 
 ---
+## Demo Video
+
+[![Watch the demo](https://img.youtube.com/vi/vE3Uk4DaP-g/maxresdefault.jpg)](https://www.youtube.com/watch?v=vE3Uk4DaP-g)
+
+-------
 
 ## How It Works
 
